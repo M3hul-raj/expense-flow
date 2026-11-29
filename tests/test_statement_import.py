@@ -67,43 +67,54 @@ class TestMappingParserAndEncodings:
 
     def test_shipped_synthetic_indian_bank_sample_parses_expected_buckets(self):
         raw_bytes = SAMPLE_CSV_PATH.read_bytes()
-        parsed = parse_statement_csv(
-            raw_bytes,
-            BANK_FORMATS['indian_standard'],
-            today=py_date(2026, 11, 27),
-        )
-        assert parsed.preamble_rows_skipped == 5
-        assert parsed.detected_encoding == 'utf-8'
-        assert len(parsed.rows) == 12
+        for cfg in (BANK_FORMATS['indian_standard'], None):
+            parsed = parse_statement_csv(
+                raw_bytes,
+                cfg,
+                today=py_date(2026, 11, 27),
+            )
+            assert parsed.preamble_rows_skipped == 5
+            assert parsed.detected_encoding == 'utf-8'
+            assert len(parsed.rows) == 12
 
-        debits = [r for r in parsed.rows if r.row_status == 'ready']
-        credits = [r for r in parsed.rows if r.row_status == 'skipped_credit']
-        invalids = [r for r in parsed.rows if r.row_status == 'invalid']
+            debits = [r for r in parsed.rows if r.row_status == 'ready']
+            credits = [r for r in parsed.rows if r.row_status == 'skipped_credit']
+            invalids = [r for r in parsed.rows if r.row_status == 'invalid']
 
-        assert len(debits) == 9
-        assert len(credits) == 2
-        assert len(invalids) == 1
+            assert len(debits) == 9
+            assert len(credits) == 2
+            assert len(invalids) == 1
 
-        # Exact paise parsing including Indian/grouped commas and quoted commas
-        assert debits[0].txn_date == py_date(2026, 10, 1)
-        assert debits[0].amount_paise == 45_850
-        assert debits[0].payment_method == 'UPI'
-        assert debits[2].description == 'UPI/DR/428300000003/METRO RAIL, BENGALURU/ICIC/metro@icici'
-        assert debits[5].amount_paise == 125_075  # "1,250.75"
+            # Exact paise parsing including Indian/grouped commas and quoted commas
+            assert debits[0].txn_date == py_date(2026, 10, 1)
+            assert debits[0].amount_paise == 45_850
+            assert debits[0].payment_method == 'UPI'
+            assert debits[2].description == 'UPI/DR/428300000003/METRO RAIL, BENGALURU/ICIC/metro@icici'
+            assert debits[5].amount_paise == 125_075  # "1,250.75"
 
-        # Two identical same-day debits receive distinct occurrence-aware fingerprints
-        same_day = [r for r in debits if r.txn_date == py_date(2026, 10, 5)]
-        assert len(same_day) == 2
-        assert same_day[0].amount_paise == 4_000
-        assert same_day[1].amount_paise == 4_000
-        assert same_day[0].fingerprint != same_day[1].fingerprint
+            # Two identical same-day debits receive distinct occurrence-aware fingerprints
+            same_day = [r for r in debits if r.txn_date == py_date(2026, 10, 5)]
+            assert len(same_day) == 2
+            assert same_day[0].amount_paise == 4_000
+            assert same_day[1].amount_paise == 4_000
+            assert same_day[0].fingerprint != same_day[1].fingerprint
 
-        # Credits preserved with exact paise for display, never imported as expenses
-        assert [c.amount_paise for c in credits] == [4_500_000, 50_000]
+            # Credits preserved with exact paise for display, never imported as expenses
+            assert [c.amount_paise for c in credits] == [4_500_000, 50_000]
 
-        # Invalid row listed with line number & explicit reason
-        assert invalids[0].line_number == 18
-        assert '31/02/2026' in invalids[0].error_reason
+            # Invalid row listed with line number & explicit reason
+            assert invalids[0].line_number == 18
+            assert '31/02/2026' in invalids[0].error_reason
+
+        # Ambiguous slash dates (all <= 12) must still default to DD/MM/YYYY under Auto-Detect
+        ambig_csv = (
+            'Date,Particulars,Debit,Credit,Balance\n'
+            '01/10/2026,Coffee Shop,50.00,,950.00\n'
+            '02/10/2026,Bookstore,100.00,,850.00\n'
+        ).encode('utf-8')
+        parsed_ambig = parse_statement_csv(ambig_csv, None, today=py_date(2026, 11, 27))
+        assert [r.txn_date for r in parsed_ambig.rows] == [py_date(2026, 10, 1), py_date(2026, 10, 2)]
+        assert parsed_ambig.balance_check_status == 'verified'
 
     def test_signed_amount_and_alt_dash_configs_plus_custom_mapping(self, auth_client, user):
         signed_csv = (

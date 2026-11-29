@@ -683,7 +683,7 @@ def _infer_date_formats_from_rows(
         return ('%m/%d/%Y', '%m-%d-%Y', '%m/%d/%y', '%m-%d-%y')
 
     # Indian statements default DD-MM-YYYY / DD/MM/YYYY cleanly when day_first_forced or <=12
-    return ('%d-%m-%Y', '%d/%m-%Y', '%d.%m.%Y', '%d-%m-%y', '%d/%m/%y', '%d %b %Y', '%d-%b-%Y')
+    return ('%d-%m-%Y', '%d/%m/%Y', '%d.%m.%Y', '%d-%m-%y', '%d/%m/%y', '%d %b %Y', '%d-%b-%Y')
 
 
 def _auto_detect_config(
