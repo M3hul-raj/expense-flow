@@ -78,9 +78,9 @@ Built as a full-stack Flask application with SQLAlchemy ORM and the **applicatio
 - **Blueprint Architecture** — Routes split into 6 blueprints (`auth`, `expenses`, `budget`, `analytics`, `imports`, `main`) for modularity
 - **Indexed Queries** — Composite `(user_id, date, id)` ordering index, half-open `DATE` range queries, and functional `lower(username)` / `lower(email)` unique indexes
 - **Server-side Validation** — `Decimal` (`ROUND_HALF_UP`) money parsing, case-insensitive auth queries, whitelist validation for categories/payment methods/avatars, password re-authentication for email changes, untrusted CSV HTML/formula-injection neutralization, `24h` staged-batch TTL retention, and future-date blocking
-- **Automated Testing** — 210 pytest tests covering CRUD, budget logic, validation, CSRF enforcement, security & DoS regressions, Alembic migrations, database constraints, retention cleanup, and multi-format statement import
+- **Automated Testing** — 211 pytest tests (on SQLite without PostgreSQL/`psycopg`: 209 passed, 2 skipped; all 211 pass against PostgreSQL 16) covering CRUD, budget logic, validation, CSRF enforcement, security & DoS regressions, Alembic migrations, database constraints, retention cleanup, and multi-format statement import
 - **CI/CD** — GitHub Actions workflow runs `pytest tests/ -v` across Python 3.10–3.13 (SQLite) and PostgreSQL 16 on every push and PR to `main`
-- **Structured Logging** — All events logged to `expenseflow.log` with timestamps
+- **File & Console Logging** — Events logged to `expenseflow.log` and the console with timestamps and severity levels
 - **Environment Configuration** — Fail-fast `EXPENSEFLOW_SECRET_KEY` (32+ chars) in production; optional `EXPENSEFLOW_ENV` and `EXPENSEFLOW_DATABASE_URI`
 
 ---
@@ -123,7 +123,7 @@ Built as a full-stack Flask application with SQLAlchemy ORM and the **applicatio
 | **Security** | Flask-WTF (CSRF), Flask-Limiter (rate limiting) |
 | **Database** | SQLite & PostgreSQL 16 (`psycopg` v3), Alembic migrations |
 | **Authentication** | Werkzeug security (pbkdf2 password hashing) |
-| **Testing** | pytest (200 tests), GitHub Actions CI (Python 3.10–3.13 + PostgreSQL 16) |
+| **Testing** | pytest (211 tests; 209 passed, 2 skipped on SQLite without `psycopg`), GitHub Actions CI (Python 3.10–3.13 + PostgreSQL 16) |
 | **Containers** | Docker Compose (`web` Flask/Gunicorn + `db` PostgreSQL 16) |
 | **Frontend** | HTML5, CSS3, JavaScript, Jinja2 templating |
 | **UI Framework** | Bootstrap 5.3, Font Awesome 6.4 |
@@ -176,6 +176,9 @@ pip install -r requirements.lock
 # Initialize / migrate the SQLite schema
 alembic upgrade head
 
+# Run the automated test suite (211 collected; 209 passed, 2 skipped without PostgreSQL/psycopg)
+pytest tests/ -v
+
 # Run the development server (defaults EXPENSEFLOW_ENV to 'development' on 127.0.0.1:5000)
 python app.py
 ```
@@ -211,8 +214,8 @@ python -c "import secrets; print(secrets.token_hex(32))"
 1. Create a free account at [PythonAnywhere](https://www.pythonanywhere.com/)
 2. Open a **Bash Console** and clone the repo:
    ```bash
-   git clone https://github.com/M3hul-raj/expense-flow.git
-   cd expense-flow
+   git clone https://github.com/M3hul-raj/expense-flow.git ExpenseFlow
+   cd ExpenseFlow
    ```
 3. Create a virtual environment and initialize the database:
    ```bash
@@ -228,12 +231,12 @@ python -c "import secrets; print(secrets.token_hex(32))"
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
 5. Go to **Web** tab → **Add a new web app** → **Manual configuration** → Python 3.10
-6. Set **Source code** to `/home/YOUR_USERNAME/expense-flow`
+6. Set **Source code** to `/home/YOUR_USERNAME/ExpenseFlow`
 7. Set **Virtualenv** to `myvenv`
 8. Edit the **WSGI configuration file** (set environment variables *before* importing `app`):
    ```python
    import sys, os
-   path = '/home/YOUR_USERNAME/expense-flow'
+   path = '/home/YOUR_USERNAME/ExpenseFlow'
    if path not in sys.path:
        sys.path.append(path)
    os.chdir(path)
@@ -284,7 +287,7 @@ expense-flow/
 ├── tests/
 │   ├── conftest.py             # Shared pytest fixtures (SQLite or EXPENSEFLOW_TEST_DATABASE_URI)
 │   ├── test_app.py             # 27 functional tests (CRUD, budget, Decimal, CSRF)
-│   ├── test_migrations.py      # 42 Alembic migration, deploy script & EXPLAIN query-plan tests
+│   ├── test_migrations.py      # 43 Alembic migration, deploy script & EXPLAIN query-plan tests
 │   ├── test_migration_verification.py # 4 audit & paise-conservation tests
 │   ├── test_regressions.py     # 103 regression tests (security, constraints, case auth, SW, UI, BFCache)
 │   └── test_statement_import.py # 34 multi-format import, DoS/retention/privacy, balance check, dedupe, rules & smoke tests
@@ -316,7 +319,7 @@ expense-flow/
 │   ├── 404.html                # Custom 404 page
 │   └── 500.html                # Custom 500 page
 └── instance/
-    └── expenses.db             # SQLite database (auto-created)
+    └── expenses.db             # SQLite database (created by alembic upgrade head)
 ```
 
 ---
