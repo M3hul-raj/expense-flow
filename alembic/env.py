@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 from sqlalchemy import create_engine, pool
+from sqlalchemy.engine import make_url
 
 from alembic import context
 
@@ -34,6 +35,19 @@ def _resolve_database_url() -> str:
     return normalize_database_uri(raw_url)
 
 
+def _ensure_sqlite_parent_dir(url: str) -> None:
+    """Ensure the parent directory exists for file-backed SQLite targets (e.g. instance/)."""
+    parsed = make_url(url)
+    if (
+        parsed.get_backend_name() == "sqlite"
+        and parsed.database
+        and parsed.database != ":memory:"
+        and not parsed.database.startswith("file:")
+        and parsed.query.get("mode") != "memory"
+    ):
+        Path(parsed.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
     url = _resolve_database_url()
@@ -54,6 +68,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode."""
     url = _resolve_database_url()
+    _ensure_sqlite_parent_dir(url)
     connectable = create_engine(url, poolclass=pool.NullPool)
 
     try:
