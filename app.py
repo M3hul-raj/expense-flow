@@ -6,7 +6,7 @@ from models import db
 from extensions import csrf, limiter
 
 # ── Logging setup ─────────────────────────────────────────────────────────────
-# Logs to a rotating file in the project root; INFO level for general events,
+# Logs to expenseflow.log in the working directory; INFO level for general events,
 # WARNING/ERROR for security/DB issues.
 logging.basicConfig(
     level=logging.INFO,

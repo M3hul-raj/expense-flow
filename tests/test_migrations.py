@@ -85,6 +85,57 @@ class TestAlembicBaseline:
                     conn.execute(sa.text('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'))
             engine.dispose()
 
+    def test_alembic_upgrade_head_creates_missing_instance_dir(self, tmp_path):
+        """Fresh clones lack instance/; default SQLite migration must create its parent directory."""
+        import shutil
+        import subprocess
+        import sys
+
+        fresh_root = tmp_path / 'fresh_clone'
+        fresh_root.mkdir()
+        shutil.copy2(REPO_ROOT / 'alembic.ini', fresh_root / 'alembic.ini')
+        shutil.copytree(
+            REPO_ROOT / 'alembic',
+            fresh_root / 'alembic',
+            ignore=shutil.ignore_patterns('__pycache__', '*.pyc'),
+        )
+        assert not (fresh_root / 'instance').exists()
+
+        env = os.environ.copy()
+        env.pop('EXPENSEFLOW_DATABASE_URI', None)
+        env['PYTHONPATH'] = (
+            f"{REPO_ROOT}{os.pathsep}{env['PYTHONPATH']}"
+            if env.get('PYTHONPATH')
+            else str(REPO_ROOT)
+        )
+
+        res = subprocess.run(
+            [sys.executable, '-m', 'alembic', 'upgrade', 'head'],
+            cwd=str(fresh_root),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert res.returncode == 0, res.stderr
+        db_file = fresh_root / 'instance' / 'expenses.db'
+        assert db_file.is_file()
+
+        engine = sa.create_engine(f'sqlite:///{db_file.as_posix()}')
+        try:
+            tables = set(sa.inspect(engine).get_table_names())
+            assert {
+                'user',
+                'expense',
+                'budget',
+                'import_batch',
+                'import_row',
+                'category_rule',
+                'alembic_version',
+            }.issubset(tables)
+        finally:
+            engine.dispose()
+
     def test_stamp_preexisting_sqlite_db_preserves_rows_and_tracks_revision(self, tmp_path):
         """Stamping an existing Stage-1A SQLite DB records 0001_baseline without altering rows."""
         db_file = tmp_path / 'legacy_stage1a.db'
