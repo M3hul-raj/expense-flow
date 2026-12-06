@@ -1,2 +1,4 @@
-# Optional PostgreSQL DBAPI driver (kept separate from requirements.txt for PythonAnywhere)
+# Optional PostgreSQL driver (synced with requirements-postgres.in; not needed on SQLite-only PythonAnywhere).
+# For reproducible installs use:
+#   pip install -r requirements.lock -r requirements-postgres.lock
 psycopg[binary]==3.3.9
