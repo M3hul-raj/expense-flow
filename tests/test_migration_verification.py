@@ -286,6 +286,23 @@ class TestMigrationVerificationScript:
         assert proc.returncode == 0, proc.stderr
         assert '"total_recurring_budget_paise": 500000' in proc.stdout
 
+    def test_recurring_budget_float_gt_2_decimals_counted_without_unbound_error(self, tmp_path):
+        from scripts.verify_migration import audit_database
+
+        db_file = tmp_path / 'recurring_gt2.db'
+        create_clean_edge_case_pre1b_sqlite_fixture(db_file)
+        conn = sqlite3.connect(db_file)
+        try:
+            conn.execute('UPDATE user SET recurring_budget = 1234.567 WHERE id = 1')
+            conn.execute('UPDATE expense SET amount = 10.125 WHERE id = 3')
+            conn.commit()
+        finally:
+            conn.close()
+
+        report = audit_database(f"sqlite:///{db_file.as_posix()}")
+        assert report['float_gt_2_decimals'] == 2
+        assert report['total_recurring_budget_paise'] == 123457
+
     def test_audit_database_works_against_postgres_too(self, tmp_path):
         from alembic import command
         from alembic.config import Config

@@ -167,7 +167,7 @@ pip install -r requirements.lock
 alembic upgrade head
 
 # Run the automated test suite
-# (218 tests collected: 216 passed, 2 skipped on SQLite without PostgreSQL/psycopg)
+# (219 tests collected: 217 passed, 2 skipped on SQLite without PostgreSQL/psycopg)
 pytest tests/ -v
 
 # Run the development server (defaults EXPENSEFLOW_ENV to 'development' on 127.0.0.1:5000)

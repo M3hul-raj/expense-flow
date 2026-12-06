@@ -134,6 +134,7 @@ def audit_database(database_uri: str) -> dict:
             )
 
             recurring_le_zero = 0
+            float_gt_2_decimals = 0
             user_reg_nulls = 0
             user_avatar_nulls = 0
             per_user_recurring_budget_paise: dict[int, int] = {}
@@ -159,7 +160,6 @@ def audit_database(database_uri: str) -> dict:
 
             unparseable_dates = 0
             expense_le_zero = 0
-            float_gt_2_decimals = 0
             expense_pm_nulls = 0
             expense_created_nulls = 0
             per_user_expense_paise: dict[int, int] = {}
