@@ -476,7 +476,78 @@ class TestPdfExportEscaping:
         resp = auth_client.get('/export/pdf?month=2026-07')
         assert resp.status_code == 200
         assert resp.headers['Content-Type'] == 'application/pdf'
+        assert resp.headers.get('Cache-Control') == 'no-store'
         assert resp.data.startswith(b'%PDF-')
+
+    def test_pdf_export_uses_ascii_rs_prefix_and_over_budget_label(self, auth_client, user):
+        import io
+        from datetime import date as py_date
+        import pdfplumber
+        from models import Budget, Expense
+
+        db.session.add(Budget(user_id=user.id, year_month='2026-08', amount_paise=200_000))
+        db.session.add(Expense(
+            user_id=user.id,
+            date=py_date(2026, 8, 5),
+            category='Food',
+            amount_paise=123_450,
+            description='Groceries',
+            payment_method='UPI',
+        ))
+        db.session.commit()
+
+        under_resp = auth_client.get('/export/pdf?month=2026-08')
+        assert under_resp.status_code == 200
+        assert under_resp.headers.get('Cache-Control') == 'no-store'
+        with pdfplumber.open(io.BytesIO(under_resp.data)) as pdf:
+            under_text = pdf.pages[0].extract_text()
+        assert 'REMAINING' in under_text
+        assert 'OVER BUDGET' not in under_text
+        assert 'Rs. 1,234.50' in under_text
+        assert 'Rs. 765.50' in under_text
+        assert 'n1,234.50' not in under_text
+
+        # Push over budget and verify OVER BUDGET label + large-amount rendering
+        db.session.add(Expense(
+            user_id=user.id,
+            date=py_date(2026, 8, 12),
+            category='Transport',
+            amount_paise=126_600,
+            description='Cab pass',
+            payment_method='Credit Card',
+        ))
+        db.session.commit()
+
+        over_resp = auth_client.get('/export/pdf?month=2026-08')
+        assert over_resp.status_code == 200
+        with pdfplumber.open(io.BytesIO(over_resp.data)) as pdf:
+            over_text = pdf.pages[0].extract_text()
+        assert 'OVER BUDGET' in over_text
+        assert 'Rs. 2,500.50' in over_text
+        assert 'Rs. 500.50' in over_text
+        assert 'n2,500.50' not in over_text
+
+    def test_pdf_export_handles_max_expense_amount(self, auth_client, user):
+        import io
+        from datetime import date as py_date
+        import pdfplumber
+        from models import Expense
+
+        db.session.add(Expense(
+            user_id=user.id,
+            date=py_date(2026, 9, 1),
+            category='Home',
+            amount_paise=1_000_000_000,  # Rs. 10,000,000.00
+            description='Large purchase',
+            payment_method='Net Banking',
+        ))
+        db.session.commit()
+
+        resp = auth_client.get('/export/pdf?month=2026-09')
+        assert resp.status_code == 200
+        with pdfplumber.open(io.BytesIO(resp.data)) as pdf:
+            text = pdf.pages[0].extract_text()
+        assert 'Rs. 10,000,000.00' in text
 
 
 class TestDashboardRecentTransactions:
