@@ -8,7 +8,7 @@ If you are a developer looking to contribute or understand the codebase, this do
 
 ## 1. Executive Architecture Summary
 
-ExpenseFlow is a production-grade, full-stack web application built on a modern Python backend (Flask) with a custom, highly interactive vanilla JavaScript/CSS frontend. It uses the **application factory pattern** (`create_app()`) with **Flask Blueprints** and strictly implements the **MVC (Model-View-Controller)** pattern through server-side rendering (SSR):
+ExpenseFlow is a full-stack web application built on Flask with vanilla JavaScript and CSS on the frontend. It uses the **application factory pattern** (`create_app()`) with **Flask Blueprints** and implements the **MVC (Model-View-Controller)** pattern through server-side rendering (SSR):
 
 *   **Model (`models.py` + `alembic/`)**: Defines the relational schema (`User`, `Expense`, `Budget`, `ImportBatch`, `ImportRow`, `CategoryRule`) using SQLAlchemy ORM and versioned Alembic migrations (`0001_baseline` through `0008_multiformat_balance`) across SQLite and PostgreSQL 16.
 *   **View (`templates/`, `static/`)**: Jinja2 HTML templates styled with a completely custom CSS design system (`main.css`), featuring dynamic JavaScript interactivity without heavy frontend frameworks.
@@ -22,6 +22,10 @@ ExpenseFlow is a production-grade, full-stack web application built on a modern 
 expense-flow/
 ├── .github/workflows/
 │   └── ci.yml                  # GitHub Actions CI: Python 3.10–3.13 (SQLite) + PostgreSQL 16
+├── .dockerignore
+├── .env.example                # Sample env vars for Docker Compose
+├── .gitattributes              # Enforces LF line endings on *.sh scripts
+├── .gitignore
 ├── alembic/
 │   ├── env.py                  # Alembic environment (batch rebuilds on SQLite)
 │   └── versions/               # Revisions 0001_baseline .. 0008_multiformat_balance
@@ -33,14 +37,16 @@ expense-flow/
 ├── models.py                   # SQLAlchemy models + NAMING_CONVENTION (User, Expense, Budget, Import*)
 ├── statement_import.py         # Multi-format parser (CSV/XLSX/XLS/PDF), auto-detect, balance check, dedupe & rules
 ├── utils.py                    # Shared helpers, Decimal/paise conversions, CSV safety, commit_session
-├── requirements*.in / *.lock   # Universal uv lockfiles (base + postgres)
+├── requirements*.in / .lock / .txt # Direct specs, uv universal lockfiles, and synced requirements*.txt
 ├── DEVELOPER_GUIDE.md          # This documentation file
+├── LICENSE                     # MIT License
+├── README.md
 ├── blueprints/
 │   ├── __init__.py             # Package marker
 │   ├── auth.py                 # Auth routes: login, register, logout, dashboard, edit_profile
 │   ├── expenses.py             # Expense CRUD & CSV export: add, view, edit, delete, export/csv
 │   ├── budget.py               # Budget management: set_budget
-│   ├── analytics.py            # Analytics dashboard (9 sections) and PDF export
+│   ├── analytics.py            # Analytics dashboard and PDF export
 │   ├── imports.py              # Statement import upload, staging review, rules, confirm & undo
 │   └── main.py                 # PWA routes: /sw.js, /manifest.json, /offline
 ├── deploy/
@@ -51,27 +57,29 @@ expense-flow/
 │   └── verify_migration.py     # Pre/post migration audit & paise-conservation tool
 ├── tests/
 │   ├── conftest.py             # Shared pytest fixtures (SQLite or EXPENSEFLOW_TEST_DATABASE_URI)
-│   ├── test_app.py             # 27 functional tests: CRUD, budget logic, Decimal, CSRF
-│   ├── test_migrations.py      # 42 Alembic migration, deploy script, compatibility & EXPLAIN plan tests
-│   ├── test_migration_verification.py # 4 audit & paise-conservation tests
-│   ├── test_regressions.py     # 103 regression tests: config, security, constraints, case auth, SW, UI, BFCache
-│   └── test_statement_import.py # 34 multi-format import, encryption, DoS/retention/privacy, balance check, dedupe, rules & smoke tests
+│   ├── test_app.py             # Functional tests: CRUD, budget logic, Decimal, CSRF
+│   ├── test_migrations.py      # Alembic migration, deploy script, compatibility & EXPLAIN plan tests
+│   ├── test_migration_verification.py # Audit & paise-conservation tests
+│   ├── test_regressions.py     # Regression tests: config, security, constraints, case auth, PDF, SW, UI, BFCache
+│   └── test_statement_import.py # Multi-format import, encryption, DoS/retention/privacy, balance check, dedupe, rules & smoke tests
 ├── static/
-│   ├── main.css                # The core CSS Design System (CSS Variables, Dark/Light modes).
-│   ├── avatars.css             # Avatar styling for profile selection.
+│   ├── main.css                # Core CSS design system (CSS variables, dark/light modes).
+│   ├── avatars.css             # Avatar styling for profile selection (40 classes).
 │   ├── sw.js                   # Service Worker script handling PWA offline caching.
 │   ├── manifest.json           # Web App Manifest for PWA installation.
-│   ├── samples/                # Synthetic sample Indian bank statement CSV fixture
+│   ├── avatars/                # 16 PNGs (256x256) + 24 SVGs.
+│   ├── samples/                # Synthetic sample Indian bank statement CSV fixture.
+│   ├── screenshots/            # Application screenshots used in README.
 │   └── icons/                  # Application icons.
 ├── templates/
-│   ├── base.html               # The master Jinja2 wrapper (Navbar, Theme Toggle, Flash messages).
+│   ├── base.html               # Master Jinja2 wrapper (Navbar, Theme Toggle, Flash messages).
 │   ├── index.html              # Animated landing page.
 │   ├── login.html / register.html # Authentication views.
 │   ├── dashboard.html          # Main overview (Stat cards, donut chart, trend lines).
-│   ├── analytics.html          # Complex 9-section analytics (Heatmap, MoM trends).
-│   ├── view_expense.html       # Transactions list with multi-parameter filtering.
-│   ├── add_expense.html        # Form to add a new expense with server-side validation.
-│   ├── import_upload.html      # Statement CSV upload, batch history & categorisation rules.
+│   ├── analytics.html          # Spending analytics (KPIs, charts, monthly calendar heatmap).
+│   ├── view_expense.html       # Transactions list with client-side multi-parameter filtering & pagination.
+│   ├── add_expense.html / edit_expense.html # Forms to add/edit expenses with server-side validation.
+│   ├── import_upload.html      # Multi-format statement upload, batch history & categorisation rules.
 │   ├── import_review.html      # Staging review, duplicate flags, invalid rows, confirm & undo.
 │   ├── set_budget.html         # Form to configure monthly or recurring budgets.
 │   ├── edit_profile.html       # Account management page.
@@ -88,7 +96,7 @@ expense-flow/
 The application relies on six relational tables mapped by SQLAlchemy (`models.py`) and managed via Alembic (`alembic/`), with deterministic constraint naming (`NAMING_CONVENTION`):
 
 1.  **User (`id`, `username`, `email`, `password_hash`, `recurring_budget_paise`, `registration_date`, `avatar`, `display_name`)**
-    *   Utilizes Werkzeug `pbkdf2:sha256` password hashing and `BigInteger` paise storage (`recurring_budget_paise`, `CHECK (recurring_budget_paise > 0)`).
+    *   Utilizes Werkzeug `scrypt` password hashing (Werkzeug 3.1 default; `check_password_hash` also verifies legacy `pbkdf2:sha256` hashes) and `BigInteger` paise storage (`recurring_budget_paise`, `CHECK (recurring_budget_paise > 0)`).
     *   `registration_date` and `avatar` are `NOT NULL`; functional unique indexes `ix_user_username_lower` and `ix_user_email_lower` enforce case-insensitive uniqueness alongside `func.lower()` queries in `auth.py`.
 2.  **Expense (`id`, `user_id`, `date`, `category`, `amount_paise`, `description`, `payment_method`, `created_at`, `import_batch_id`, `import_fingerprint`)**
     *   Linked to `User` via `user_id` (`ON DELETE CASCADE`) and optionally to `ImportBatch` via `import_batch_id` (`ON DELETE SET NULL`); `date` is stored as SQL `DATE`, `amount_paise` is `BigInteger` with `CHECK (amount_paise > 0)`, and `payment_method`/`created_at` are `NOT NULL`.
@@ -99,7 +107,7 @@ The application relies on six relational tables mapped by SQLAlchemy (`models.py
     *   Linked to `User` via `user_id` (`ON DELETE CASCADE`) with a unique constraint on `(user_id, year_month)` and `CHECK (amount_paise > 0)`.
     *   If a specific month's budget is not set, the backend dynamically falls back to `User.recurring_budget_paise` or `DEFAULT_BUDGET_PAISE` (`200000` paise / ₹2,000.00).
 4.  **ImportBatch (`id`, `user_id`, `bank_profile`, `original_filename`, `file_sha256`, `detected_encoding`, `status`, counts, timestamps)**
-    *   Tracks uploaded CSV statements (`staged` → `confirmed` → `undone`) in staging without storing raw CSV files on disk.
+    *   Tracks uploaded multi-format statements (`.csv`, `.xlsx`, `.xls`, digital `.pdf`; `staged` → `confirmed` → `undone`) in staging without storing raw uploaded files on disk.
 5.  **ImportRow (`id`, `batch_id`, `user_id`, `line_number`, `row_status`, `txn_date`, `amount_paise`, `raw_narration`, `description`, `ref_no`, `category`, `payment_method`, `fingerprint`, `error_reason`, `raw_preview`, `matched_expense_id`, `created_expense_id`, `include_on_confirm`)**
     *   Holds every parsed post-header row (ready debits, manual-duplicate flags, already-imported rows, skipped credits, and invalid rows with explicit reasons).
 6.  **CategoryRule (`id`, `user_id`, `pattern`, `pattern_normalized`, `category`, timestamps)**
@@ -112,36 +120,35 @@ The application relies on six relational tables mapped by SQLAlchemy (`models.py
 
 ## 4. Key Technical Implementations (The "Magic")
 
-### A. Flawless Dark/Light Mode via CSS Variables
+### A. Dark/Light Mode via CSS Variables
 Instead of relying on utility-first frameworks (like Tailwind) which clutter HTML, ExpenseFlow uses a highly scalable CSS Variable Architecture.
 *   The `:root` pseudo-class defines the default Light Mode design tokens (e.g., `--bg-color: #F8FAFC`).
 *   The `[data-theme="dark"]` attribute overrides these exact variables with dark variants.
 *   This structural isolation prevents "mode contamination" and allows smooth `transition` animations across the entire application simultaneously.
 
-### B. Algorithmic "GitHub-Style" Calendar Heatmap
-Generating the 7-column calendar heatmap is done entirely from scratch without heavy charting libraries:
+### B. Monthly Calendar Heatmap
+Generating the 7-column monthly calendar heatmap is done without external charting libraries:
 *   **Backend (`blueprints/analytics.py`):** The analytics controller finds the user's maximum spending day for the selected month and calculates an `intensity` ratio (`0.0` to `1.0`) for every other day relative to that maximum.
-*   **Frontend (`analytics.html`):** CSS Grid structures the days, and the Jinja2 template dynamically injects the calculated intensity into the `opacity` style attribute of each cell, creating a visually accurate, data-driven heatmap.
+*   **Frontend (`analytics.html`):** CSS Grid structures the days, and the Jinja2 template injects the scaled intensity into `background: rgba(79, 70, 229, ...)` on each cell.
 
 ### C. Dynamic PDF Document Generation
-The `/export/pdf` route utilizes the **ReportLab (`Platypus` engine)** to generate professional financial reports.
-*   The PDF is generated dynamically in server memory using `io.BytesIO()`, ensuring zero disk-space bloat on the server.
-*   It features custom table styling, pagination, and dynamic headers based on the current user's session data.
+The `/export/pdf` route utilizes **ReportLab (`Platypus` engine)** to generate downloadable monthly expense reports.
+*   The PDF is generated dynamically in server memory using `io.BytesIO()` and returned with `Cache-Control: no-store`.
+*   Because Base14 `Helvetica` lacks the `U+20B9` (`₹`) glyph, PDF amounts use an ASCII `Rs.` prefix (`_pdf_currency`), leaving `utils.format_paise_as_rupees()` unchanged for web views.
+*   It includes summary cards (`REMAINING` or `OVER BUDGET`), right-aligned category breakdown amounts, paginated expense rows, and page-number footers.
 
 ### D. Progressive Web App (PWA) Offline Resilience
 The application utilizes a custom Service Worker (`sw.js`, cache `expenseflow-v7`) to intercept network requests:
 *   **Cache-First Strategy:** Static assets (CSS, icons, `/manifest.json`, CDN JS/fonts) and `/offline` are served from the local cache (with a valid `503` `Response` fallback if an uncached static fetch fails offline).
 *   **Network-Only Strategy for HTML & Dynamic Routes:** HTML navigations always hit the server directly and are never stored in Cache Storage (preventing cached private pages after logout), falling back to the pre-cached `/offline` page when offline, while non-navigation dynamic requests fall back to a valid `503` `Response` so no `FetchEvent` rejects unhandled.
 
-### E. High-Fidelity Glassmorphism & Animations
-The landing page implements high-end visual design techniques seen in top-tier SaaS platforms.
-*   **Glow Orb & Frosted Glass:** A heavily blurred, absolutely positioned `.hero-glow-orb` div sits behind the cards. The cards utilize `backdrop-filter: blur(24px)` to allow the gradient to organically bleed through the UI.
-*   **Staggered Entrance Velocity:** Cards trigger a `slideUpFadeIn` entrance animation on load with staggered delays (`--enter-delay`), before gracefully transitioning into an infinite, multi-layered CSS keyframe float.
+### E. Glassmorphism & Landing Page Animations
+*   **Glow Orb & Frosted Glass:** A blurred, absolutely positioned `.hero-glow-orb` div sits behind the decorative hero cards, which use `backdrop-filter: blur(24px)`.
+*   **Staggered Entrance:** Cards trigger a `heroSlideUp` entrance animation on load with staggered delays (`--enter-delay`), alongside subtle infinite CSS keyframe float animations.
 
-### F. True Velocity "Burn Rate" Analytics
-Instead of simply dividing total monthly spend by 30 days, the Dashboard dynamically computes the user's "True Velocity".
-*   It calculates the exact number of days that have passed in the current month to date (`max(1, datetime.now().day)`).
-*   Dividing current spending by this exact integer gives an aggressive, highly accurate daily burn rate that forces real-time financial accountability.
+### F. Elapsed-Days Daily Average (Dashboard)
+Instead of dividing current-month spend by 30 days, the Dashboard computes an elapsed-days average:
+*   It uses `max(1, datetime.now().day)` in `blueprints/auth.py` (by contrast, `/analytics` divides historical or selected-month spend by total `days_in_month`).
 
 ### G. CSRF Protection, Rate Limiting & CSV Safety
 All POST forms include a hidden `csrf_token()` field validated by **Flask-WTF's CSRFProtect**. Extension instances are defined in `extensions.py` (not in `app.py`) to avoid circular imports with blueprints.
@@ -150,7 +157,7 @@ All POST forms include a hidden `csrf_token()` field validated by **Flask-WTF's 
 *   **Testing:** CSRF and rate limiting are disabled in `testing` mode (`WTF_CSRF_ENABLED=False`, `RATELIMIT_ENABLED=False`), with dedicated tests re-enabling both to prove `400` and `429` enforcement.
 
 ### H. Automated Testing & CI
-The `tests/` directory contains **210 pytest tests** across `test_app.py`, `test_regressions.py`, `test_migrations.py`, `test_migration_verification.py`, and `test_statement_import.py` covering:
+The `tests/` directory holds automated pytest suites across `test_app.py`, `test_regressions.py`, `test_migrations.py`, `test_migration_verification.py`, and `test_statement_import.py` (see `README.md` or run `pytest tests/ --collect-only -q` for the current total) covering:
 *   **Expense CRUD & Precision** — add, edit, delete with `Decimal` (`ROUND_HALF_UP`) paise parsing, server-side validation, and integer paise arithmetic
 *   **Multi-Format Bank Statement Import** — hardened isolated in-memory parsing of `.csv`, `.xlsx`, `.xls`, and digital `.pdf` (including password decryption in server RAM via `msoffcrypto-tool` & `pdfplumber`), `Auto-Detect` for tested **SBI / YONO SBI** (`.xlsx`, `.csv`) and **Union Bank / Union Ease** (digital `.pdf`) formats plus presets (`Indian Bank Standard`, `Signed Amount`, `Custom Column Mapping`), `(Dr)`/`(Cr)` amounts, running-balance reconciliation, zip-bomb/XML/page/complexity/timeout DoS guards, explicit invalid-row reporting, skipped credits, occurrence-aware idempotent deduplication, 1-to-1 manual duplicate flags, deterministic `"Always apply"` keyword rules, `24h` staged retention, `/imports/purge-all`, and single-transaction Confirm & Undo atomicity
 *   **Cross-user isolation** — one user cannot edit/delete another user's expenses or access/confirm/undo/delete another user's import batches or rules (returns 404)
@@ -159,7 +166,7 @@ The `tests/` directory contains **210 pytest tests** across `test_app.py`, `test
 *   **Security & regressions** — fail-fast production `EXPENSEFLOW_SECRET_KEY` (32+ chars), HTTPS `Set-Cookie` flags (`HttpOnly`, `Secure`, `SameSite=Lax`), generic login errors, PII-free auth/import logs, `/edit_profile` password gate for email changes, ReportLab XML escaping, CWE-1236 CSV formula neutralization, dashboard recent-transactions ordering, and `sw.js` fetch resilience
 *   **CSRF & Rate Limiting** — POST without token returns `400`; upload limit breach returns `429`
 
-Tests run against an isolated **in-memory SQLite database** (`sqlite:///:memory:`) by default or against PostgreSQL via `EXPENSEFLOW_TEST_DATABASE_URI`. **GitHub Actions CI** (`.github/workflows/ci.yml`) runs `pytest tests/ -v` across Python 3.10–3.13 (SQLite) and a PostgreSQL 16 service container on every push and pull request to `main`.
+Tests run against an isolated **in-memory SQLite database** (`sqlite:///:memory:`) by default or against PostgreSQL via `EXPENSEFLOW_TEST_DATABASE_URI`. **GitHub Actions CI** (`.github/workflows/ci.yml`) runs `pytest tests/ -v` across Python 3.10–3.13 (SQLite) and a PostgreSQL 16 service container on every branch push and pull request to `main`.
 
 ---
 
