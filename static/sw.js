@@ -1,9 +1,10 @@
-// ExpenseFlow Service Worker — v6
-const CACHE_NAME = 'expenseflow-v6';
+// ExpenseFlow Service Worker — v7
+const CACHE_NAME = 'expenseflow-v7';
 
 // Static assets to pre-cache on install
 const PRE_CACHE = [
-  '/static/main.css',
+  '/static/main.css?v=2.8',
+  '/static/avatars.css',
   '/manifest.json',
   '/offline',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
@@ -19,7 +20,6 @@ const PRE_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Pre-caching static assets');
       return cache.addAll(PRE_CACHE);
     })
   );
@@ -34,7 +34,6 @@ self.addEventListener('activate', (event) => {
         keys
           .filter((key) => key !== CACHE_NAME)
           .map((key) => {
-            console.log('[SW] Removing old cache:', key);
             return caches.delete(key);
           })
       )

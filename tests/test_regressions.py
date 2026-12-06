@@ -828,7 +828,9 @@ console.log(JSON.stringify({
         assert b'fa-circle-exclamation' in resp.data
 
         sw_text = client.get('/sw.js').data.decode('utf-8')
-        assert "expenseflow-v6" in sw_text
+        assert "expenseflow-v7" in sw_text
+        assert "'/static/main.css?v=2.8'" in sw_text
+        assert "'/static/avatars.css'" in sw_text
 
     def test_import_review_method_column_prevents_select_truncation(self, auth_client):
         import io

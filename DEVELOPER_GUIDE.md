@@ -132,7 +132,7 @@ The `/export/pdf` route utilizes the **ReportLab (`Platypus` engine)** to genera
 *   It features custom table styling, pagination, and dynamic headers based on the current user's session data.
 
 ### D. Progressive Web App (PWA) Offline Resilience
-The application utilizes a custom Service Worker (`sw.js`, cache `expenseflow-v6`) to intercept network requests:
+The application utilizes a custom Service Worker (`sw.js`, cache `expenseflow-v7`) to intercept network requests:
 *   **Cache-First Strategy:** Static assets (CSS, icons, `/manifest.json`, CDN JS/fonts) and `/offline` are served from the local cache (with a valid `503` `Response` fallback if an uncached static fetch fails offline).
 *   **Network-Only Strategy for HTML & Dynamic Routes:** HTML navigations always hit the server directly and are never stored in Cache Storage (preventing cached private pages after logout), falling back to the pre-cached `/offline` page when offline, while non-navigation dynamic requests fall back to a valid `503` `Response` so no `FetchEvent` rejects unhandled.
 
