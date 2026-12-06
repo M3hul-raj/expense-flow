@@ -35,9 +35,6 @@ expense-flow/
 ├── utils.py                    # Shared helpers, Decimal/paise conversions, CSV safety, commit_session
 ├── requirements*.in / *.lock   # Universal uv lockfiles (base + postgres)
 ├── DEVELOPER_GUIDE.md          # This documentation file
-├── docs/
-│   ├── RESUME_FACTS.md         # Verifiable claim -> command matrix
-│   └── learning/stage-1b.md    # Stage 1B engineering notes
 ├── blueprints/
 │   ├── __init__.py             # Package marker
 │   ├── auth.py                 # Auth routes: login, register, logout, dashboard, edit_profile
@@ -226,21 +223,6 @@ Tests run against an isolated **in-memory SQLite database** (`sqlite:///:memory:
    SMOKE_USER='<test-username>' SMOKE_PASS='<test-password>' \
      python scripts/smoke_test.py https://your_username.pythonanywhere.com
    ```
-
----
-
-## 6. Portfolio & Resume Quick-Reference
-
-For technical recruiters reviewing this repository, here is a summary of the engineering skills demonstrated in this codebase:
-
-*   **Full Stack Architecture:** Engineered a modular MVC backend with Flask's application factory pattern and 6 Blueprints, using SQLAlchemy ORM + Alembic migrations across SQLite and PostgreSQL 16 with `BigInteger` paise precision, `CHECK`/`NOT NULL`/`ON DELETE CASCADE` constraints, functional `lower()` unique indexes, composite `(user_id, date, id)` ordering indexing, and statement-import staging/rule tables.
-*   **Hardened Bank Statement Import Pipeline:** Designed a declarative statement mapping layer (`statement_import.py`) for `.csv`, `.xlsx`, `.xls`, and digital `.pdf` inside a timeout-bounded (`15s`) subprocess worker with `defusedxml`, `.xlsx` zip-bomb decompression/entry caps (`10 MB` / `64` entries), `25`-page & vector-complexity PDF guards, occurrence-aware SHA-256 idempotent deduplication, 1-to-1 manual duplicate flagging, deterministic `"Always apply"` categorisation rules, `24h` staged TTL cleanup, `/imports/purge-all`, and single-transaction Confirm/Undo atomicity.
-*   **Security Hardening:** Implemented CSRF token validation on all POST forms via Flask-WTF, rate limiting via Flask-Limiter (`5 / 15 min` IP on `/login` and `10 / 15 min` per authenticated `user_id` on `/imports` with custom 429 response rendering), fail-fast `EXPENSEFLOW_SECRET_KEY` checks, `HttpOnly`/`Secure`/`SameSite=Lax` cookies, CWE-1236 CSV formula neutralization, and PII/password-free logging.
-*   **Advanced Data Processing:** Developed complex data aggregation algorithms to feed a real-time 9-section analytics engine, calculating dynamic budget thresholds, MoM variances, and heatmap intensities.
-*   **Testing & CI/CD:** Built a 210-test pytest suite with isolated SQLite & PostgreSQL 16 fixtures, migration verification tooling, and a stdlib end-to-end smoke test (including `import -> confirm -> undo`), integrated into a GitHub Actions CI pipeline across Python 3.10–3.13 and PostgreSQL 16.
-*   **UI/UX Engineering:** Designed a premium, glassmorphic UI with a scalable CSS variable architecture, implementing flawless, OS-aware Dark and Light modes.
-*   **Web APIs & PWA:** Programmed a custom Service Worker with network-only HTML navigations (zero private page caching) and cache-first static asset caching for offline resilience and mobile installation.
-*   **Document Generation:** Built a custom pipeline using ReportLab to dynamically render and serve formatted, paginated PDF financial reports from memory.
 
 ---
 *Built by Mehul Raj*

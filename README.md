@@ -276,10 +276,6 @@ expense-flow/
 │   └── main.py                 # PWA routes (service worker, manifest, offline)
 ├── deploy/
 │   └── pa_deploy.sh            # Safe PythonAnywhere deploy (--stamp / --upgrade-to, optional --skip-tests)
-├── docs/
-│   ├── RESUME_FACTS.md         # Verifiable claim -> command engineering reference
-│   └── learning/
-│       └── stage-1b.md         # Stage 1B engineering notes
 ├── scripts/
 │   ├── cleanup_staged_imports.py # Purges unconfirmed staged batches/rows older than 24h TTL
 │   ├── smoke_test.py           # Stdlib end-to-end HTTP smoke test (incl. import -> confirm -> undo)
