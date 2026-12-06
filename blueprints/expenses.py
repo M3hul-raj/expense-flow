@@ -1,7 +1,7 @@
 """
 blueprints/expenses.py — expense CRUD routes.
 
-Routes: /add, /view, /edit/<id>, /delete/<id>
+Routes: /add, /view, /edit/<id>, /delete/<id>, /export/csv
 Blueprint name: 'expenses'
 Endpoint prefix: expenses.<function_name>
 """
@@ -11,7 +11,6 @@ import re as _re
 import logging
 import random
 from datetime import datetime
-from decimal import Decimal, ROUND_HALF_UP
 from flask import (
     Blueprint, render_template, request, redirect,
     session, flash, url_for, make_response,
@@ -173,14 +172,7 @@ def view_expense():
         month_key = e.date.strftime('%Y-%m')
         monthly_totals[month_key] = monthly_totals.get(month_key, 0) + e.amount_paise
 
-    if expenses_obj:
-        first_date = min(e.date for e in expenses_obj)
-        days_active = max(1, (datetime.now().date() - first_date).days + 1)
-        avg_daily_spend = int((Decimal(total_spent) / Decimal(days_active)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
-    else:
-        avg_daily_spend = 0
     top_category = max(category_totals, key=category_totals.get) if category_totals else 'None'
-    top_payment_method = max(payment_method_totals, key=payment_method_totals.get) if payment_method_totals else 'None'
 
     sorted_category_totals = sorted(category_totals.items(), key=lambda x: x[1], reverse=True)
     sorted_monthly_totals = sorted(monthly_totals.items(), key=lambda x: x[0], reverse=True)
@@ -194,9 +186,7 @@ def view_expense():
                          category_totals=sorted_category_totals,
                          monthly_totals=sorted_monthly_totals,
                          payment_method_totals=sorted_payment_method_totals,
-                         avg_daily_spend=avg_daily_spend,
                          top_category=top_category,
-                         top_payment_method=top_payment_method,
                          savings_tip=savings_tip,
                          current_date=datetime.now())
 
