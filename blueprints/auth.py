@@ -19,7 +19,7 @@ from models import db, User
 from extensions import limiter
 from utils import (
     is_logged_in, get_current_year_month, get_user_budget,
-    get_budget_history, get_user_expenses_sorted,
+    get_user_expenses_sorted,
     paise_to_rupees_input, paise_to_chart_float, commit_session,
 )
 
@@ -211,7 +211,7 @@ def dashboard():
     """
     Main authenticated dashboard.
     Computes: monthly spending totals, category/monthly breakdowns,
-    budget progress, 6-month budget history, and chart data.
+    budget progress, and 6-month trend chart data.
     Determines budget_alert_level ('none' / 'warning' / 'danger')
     for the dismissible banner in the template.
     """
@@ -259,7 +259,6 @@ def dashboard():
     top_category = max(category_totals, key=category_totals.get) if category_totals else 'None'
 
     budget = get_user_budget(user_id, current_year_month)
-    recurring_budget = user.recurring_budget_paise
 
     budget_progress = (current_month_spent / budget) * 100 if budget > 0 else 0
 
@@ -276,11 +275,6 @@ def dashboard():
         months.append(ym)
         monthly_amounts.append(paise_to_chart_float(monthly_totals.get(ym, 0)))
 
-    budget_history = get_budget_history(user_id, 6)
-    budget_chart_labels = [item['month'] for item in budget_history]
-    budget_chart_budgets = [paise_to_chart_float(item['budget']) for item in budget_history]
-    budget_chart_spending = [paise_to_chart_float(item['spending']) for item in budget_history]
-
     # budget_alert_level is used by the template banner (no flash — handled client-side)
     if budget_progress >= 100:
         budget_alert_level = 'danger'
@@ -295,23 +289,16 @@ def dashboard():
                          username=user.username,
                          display_name=user.display_name,
                          user_avatar=user.avatar or 'avatar_1',
-                         email=user.email,
-                         registration_date=user.registration_date.strftime("%Y-%m-%d %H:%M:%S"),
                          total_spent=total_spent,
                          current_month_spent=current_month_spent,
                          avg_daily_spend=avg_daily_spend,
                          top_category=top_category,
                          budget=budget,
-                         recurring_budget=recurring_budget,
                          budget_progress=budget_progress,
-                         budget_history=budget_history,
                          categories=categories,
                          category_amounts=category_amounts,
                          months=months,
                          monthly_amounts=monthly_amounts,
-                         budget_chart_labels=budget_chart_labels,
-                         budget_chart_budgets=budget_chart_budgets,
-                         budget_chart_spending=budget_chart_spending,
                          current_date=datetime.now())
 
 

@@ -152,7 +152,7 @@ def _import_rate_limit_key() -> str:
 
 
 def _upload_rate_limit_exceeded(_limit):
-    """Render styled 429 response when CSV upload rate limit is breached."""
+    """Render styled 429 response when statement upload rate limit is breached."""
     flash('Too many statement uploads. Please wait 15 minutes before uploading again.', 'error')
     if not is_logged_in():
         return make_response(render_template('login.html'), 429)

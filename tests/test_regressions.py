@@ -476,7 +476,78 @@ class TestPdfExportEscaping:
         resp = auth_client.get('/export/pdf?month=2026-07')
         assert resp.status_code == 200
         assert resp.headers['Content-Type'] == 'application/pdf'
+        assert resp.headers.get('Cache-Control') == 'no-store'
         assert resp.data.startswith(b'%PDF-')
+
+    def test_pdf_export_uses_ascii_rs_prefix_and_over_budget_label(self, auth_client, user):
+        import io
+        from datetime import date as py_date
+        import pdfplumber
+        from models import Budget, Expense
+
+        db.session.add(Budget(user_id=user.id, year_month='2026-08', amount_paise=200_000))
+        db.session.add(Expense(
+            user_id=user.id,
+            date=py_date(2026, 8, 5),
+            category='Food',
+            amount_paise=123_450,
+            description='Groceries',
+            payment_method='UPI',
+        ))
+        db.session.commit()
+
+        under_resp = auth_client.get('/export/pdf?month=2026-08')
+        assert under_resp.status_code == 200
+        assert under_resp.headers.get('Cache-Control') == 'no-store'
+        with pdfplumber.open(io.BytesIO(under_resp.data)) as pdf:
+            under_text = pdf.pages[0].extract_text()
+        assert 'REMAINING' in under_text
+        assert 'OVER BUDGET' not in under_text
+        assert 'Rs. 1,234.50' in under_text
+        assert 'Rs. 765.50' in under_text
+        assert 'n1,234.50' not in under_text
+
+        # Push over budget and verify OVER BUDGET label + large-amount rendering
+        db.session.add(Expense(
+            user_id=user.id,
+            date=py_date(2026, 8, 12),
+            category='Transport',
+            amount_paise=126_600,
+            description='Cab pass',
+            payment_method='Credit Card',
+        ))
+        db.session.commit()
+
+        over_resp = auth_client.get('/export/pdf?month=2026-08')
+        assert over_resp.status_code == 200
+        with pdfplumber.open(io.BytesIO(over_resp.data)) as pdf:
+            over_text = pdf.pages[0].extract_text()
+        assert 'OVER BUDGET' in over_text
+        assert 'Rs. 2,500.50' in over_text
+        assert 'Rs. 500.50' in over_text
+        assert 'n2,500.50' not in over_text
+
+    def test_pdf_export_handles_max_expense_amount(self, auth_client, user):
+        import io
+        from datetime import date as py_date
+        import pdfplumber
+        from models import Expense
+
+        db.session.add(Expense(
+            user_id=user.id,
+            date=py_date(2026, 9, 1),
+            category='Home',
+            amount_paise=1_000_000_000,  # Rs. 10,000,000.00
+            description='Large purchase',
+            payment_method='Net Banking',
+        ))
+        db.session.commit()
+
+        resp = auth_client.get('/export/pdf?month=2026-09')
+        assert resp.status_code == 200
+        with pdfplumber.open(io.BytesIO(resp.data)) as pdf:
+            text = pdf.pages[0].extract_text()
+        assert 'Rs. 10,000,000.00' in text
 
 
 class TestDashboardRecentTransactions:
@@ -757,7 +828,9 @@ console.log(JSON.stringify({
         assert b'fa-circle-exclamation' in resp.data
 
         sw_text = client.get('/sw.js').data.decode('utf-8')
-        assert "expenseflow-v6" in sw_text
+        assert "expenseflow-v7" in sw_text
+        assert "'/static/main.css?v=2.8'" in sw_text
+        assert "'/static/avatars.css'" in sw_text
 
     def test_import_review_method_column_prevents_select_truncation(self, auth_client):
         import io
@@ -1388,3 +1461,90 @@ class TestCaseInsensitiveAuthAndRollbackHygiene:
             assert resp.status_code == 200
         assert len(rollback_calls) == 5
         assert db.session.query(User).count() == 1
+
+
+class TestBudgetFlashAndTemplateRegressions:
+    """Regression tests for budget flash-after-commit, exact-100% copy, and template hygiene."""
+
+    def test_set_budget_does_not_flash_success_when_commit_fails(self, auth_client, monkeypatch):
+        from sqlalchemy.exc import OperationalError
+        import blueprints.budget as budget_mod
+
+        def _fail_commit():
+            db.session.rollback()
+            return OperationalError('stmt', {}, Exception('boom'))
+
+        monkeypatch.setattr(budget_mod, 'commit_session', _fail_commit)
+        resp = auth_client.post(
+            '/set_budget',
+            data={'month': '08', 'year': '2026', 'budget': '5000'},
+            follow_redirects=True,
+        )
+        html = resp.data.decode('utf-8')
+        assert resp.status_code == 200
+        assert 'Unable to save budget right now.' in html
+        assert 'updated successfully!' not in html
+
+    def test_add_expense_exact_100_pct_budget_shows_zero_remaining(self, auth_client, user):
+        from datetime import datetime
+        from models import Budget, Expense
+
+        today = datetime.now().date()
+        ym = today.strftime('%Y-%m')
+        db.session.add(Budget(user_id=user.id, year_month=ym, amount_paise=200_000))
+        db.session.add(Expense(
+            user_id=user.id,
+            date=today,
+            category='Food',
+            amount_paise=200_000,
+            description='Exact budget hit',
+            payment_method='UPI',
+        ))
+        db.session.commit()
+
+        html = auth_client.get('/add').data.decode('utf-8')
+        assert 'remaining of ₹2,000' in html
+        assert 'over budget' not in html
+
+    def test_dashboard_warning_banner_avoids_hardcoded_light_bg(self, auth_client, user):
+        from datetime import datetime
+        from models import Budget, Expense
+
+        today = datetime.now().date()
+        ym = today.strftime('%Y-%m')
+        db.session.add(Budget(user_id=user.id, year_month=ym, amount_paise=200_000))
+        db.session.add(Expense(
+            user_id=user.id,
+            date=today,
+            category='Food',
+            amount_paise=185_000,  # 92.5% -> warning banner
+            description='Near budget',
+            payment_method='UPI',
+        ))
+        db.session.commit()
+
+        html = auth_client.get('/dashboard').data.decode('utf-8')
+        assert 'ef-budget-warn' in html
+        assert '#FFFBEB' not in html
+
+    def test_analytics_trend_banner_has_no_space_before_period(self, auth_client, user):
+        import re
+        from datetime import date as py_date
+        from models import Expense
+
+        db.session.add(Expense(user_id=user.id, date=py_date(2026, 7, 5), category='Food', amount_paise=400_000, payment_method='UPI'))
+        db.session.add(Expense(user_id=user.id, date=py_date(2026, 8, 5), category='Food', amount_paise=185_000, payment_method='UPI'))
+        db.session.commit()
+
+        html = auth_client.get('/analytics?month=2026-08').data.decode('utf-8')
+        match = re.search(r'<p class="fw-bold mb-1"[^>]*>(.*?)</p>', html, re.S)
+        assert match
+        text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', match.group(1))).strip()
+        assert text.endswith('than last month.')
+        assert ' .' not in text
+
+    def test_landing_page_has_no_dead_hash_links_or_income_claim(self, client):
+        html = client.get('/').data.decode('utf-8')
+        assert 'href="#"' not in html
+        assert 'income and expenses' not in html.lower()
+        assert 'MIT License' in html

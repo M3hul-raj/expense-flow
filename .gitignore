@@ -1,11 +1,45 @@
+# Virtual environments
 venv/
 .venv/
 venv2/
 .venv2/
 venv_new/
+
+# Python bytecode & build artifacts
 __pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+*.egg-info/
+
+# Local databases & SQLite journal files
+instance/
 *.db
-*.bat
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Environment files
 .env
+.env.*
+!.env.example
+
+# Logs & local helper scripts
+*.log
 expenseflow.log
+*.bat
+
+# Test & coverage caches
 .pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# OS & editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

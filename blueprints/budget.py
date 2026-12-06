@@ -81,18 +81,18 @@ def set_budget():
             user = db.session.get(User, user_id)
             if user:
                 user.recurring_budget_paise = new_budget_paise
-            flash(
+            success_msg = (
                 f'Recurring budget set to {format_paise_as_rupees(new_budget_paise)}! '
-                'This will be applied to future months.',
-                'success',
+                'This will be applied to future months.'
             )
         else:
-            flash(f'Budget for {month}/{year} updated successfully!', 'success')
+            success_msg = f'Budget for {month}/{year} updated successfully!'
 
         if commit_session() is not None:
             logger.exception('Database error saving budget: user=%s', user_id)
             flash('Unable to save budget right now. Please try again.', 'error')
             return redirect(url_for('budget.set_budget'))
+        flash(success_msg, 'success')
         return redirect(url_for('auth.dashboard'))
 
     return render_template('set_budget.html',

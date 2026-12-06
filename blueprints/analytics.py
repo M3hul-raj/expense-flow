@@ -249,13 +249,11 @@ def export_pdf():
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT
     from reportlab.platypus import (
         SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-        HRFlowable, PageBreak
     )
-    from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame
 
     user_id = session['user_id']
     user = db.session.get(User, user_id)
@@ -280,8 +278,6 @@ def export_pdf():
         Expense.date < sel_end,
     ).order_by(Expense.date.desc()).all()
 
-    all_expenses = Expense.query.filter_by(user_id=user_id).order_by(Expense.date.desc()).all()
-
     total_spent = sum(e.amount_paise for e in month_expenses)
     budget = get_user_budget(user_id, selected_month)
     remaining = budget - total_spent
@@ -303,20 +299,28 @@ def export_pdf():
     ROW_ALT     = colors.HexColor('#F8FAFC')
 
     # ── Styles ───────────────────────────────────────────────────────────
-    styles = getSampleStyleSheet()
     def style(name, **kw):
-        s = ParagraphStyle(name, **kw)
-        return s
+        return ParagraphStyle(name, **kw)
 
-    title_style   = style('Title2', fontName='Helvetica-Bold', fontSize=20, textColor=WHITE, alignment=TA_LEFT, spaceAfter=2)
-    sub_style     = style('Sub',    fontName='Helvetica',      fontSize=9,  textColor=colors.HexColor('#CBD5E1'), alignment=TA_LEFT)
-    section_style = style('Sec',    fontName='Helvetica-Bold', fontSize=11, textColor=BLACK,  spaceBefore=12, spaceAfter=6)
-    body_style    = style('Body',   fontName='Helvetica',      fontSize=9,  textColor=SLATE)
-    cell_style    = style('Cell',   fontName='Helvetica',      fontSize=8,  textColor=BLACK,  leading=12)
-    cell_bold     = style('CellB',  fontName='Helvetica-Bold', fontSize=8,  textColor=BLACK,  leading=12)
-    cell_right    = style('CellR',  fontName='Helvetica',      fontSize=8,  textColor=DANGER, leading=12, alignment=TA_RIGHT)
-    head_style    = style('Head',   fontName='Helvetica-Bold', fontSize=8,  textColor=WHITE,  leading=12, alignment=TA_CENTER)
-    small_style   = style('Small',  fontName='Helvetica',      fontSize=7,  textColor=SLATE,  alignment=TA_CENTER)
+    def _pdf_currency(paise):
+        """Format paise for Base14 Helvetica PDFs (lacks the U+20B9 '₹' glyph)."""
+        return format_paise_as_rupees(paise).replace('₹', 'Rs. ')
+
+    def _summary_font_size(text):
+        """Step down slightly so wide amounts (e.g. Rs. 10,000,000.00) stay on one line."""
+        return 11 if len(text) > 13 else 14
+
+    title_style        = style('Title2', fontName='Helvetica-Bold', fontSize=20, leading=24, textColor=WHITE, alignment=TA_LEFT, spaceAfter=0)
+    sub_style          = style('Sub',    fontName='Helvetica',      fontSize=9,  leading=12, textColor=colors.HexColor('#CBD5E1'), alignment=TA_RIGHT)
+    section_style      = style('Sec',    fontName='Helvetica-Bold', fontSize=11, textColor=BLACK,  spaceBefore=12, spaceAfter=6)
+    body_style         = style('Body',   fontName='Helvetica',      fontSize=9,  textColor=SLATE)
+    cell_style         = style('Cell',   fontName='Helvetica',      fontSize=8,  textColor=BLACK,  leading=12)
+    cell_bold          = style('CellB',  fontName='Helvetica-Bold', fontSize=8,  textColor=BLACK,  leading=12)
+    cell_bold_right    = style('CellBR', fontName='Helvetica-Bold', fontSize=8,  textColor=BLACK,  leading=12, alignment=TA_RIGHT)
+    cell_pct_right     = style('CellPR', fontName='Helvetica',      fontSize=8,  textColor=BLACK,  leading=12, alignment=TA_RIGHT)
+    cell_right         = style('CellR',  fontName='Helvetica',      fontSize=8,  textColor=DANGER, leading=12, alignment=TA_RIGHT)
+    head_style         = style('Head',   fontName='Helvetica-Bold', fontSize=8,  textColor=WHITE,  leading=12, alignment=TA_CENTER)
+    small_style        = style('Small',  fontName='Helvetica',      fontSize=7,  textColor=SLATE,  alignment=TA_CENTER)
 
     # ── Build document in memory ─────────────────────────────────────────
     buffer = io.BytesIO()
@@ -345,7 +349,7 @@ def export_pdf():
 
     # ── 1. Header Banner ─────────────────────────────────────────────────
     header_data = [[
-        Paragraph(f"ExpenseFlow", title_style),
+        Paragraph("ExpenseFlow", title_style),
         Paragraph(f"Generated: {datetime.now().strftime('%d %b %Y, %H:%M')}", sub_style),
     ]]
     header_table = Table(header_data, colWidths=[col_w * 0.65, col_w * 0.35])
@@ -384,22 +388,19 @@ def export_pdf():
     # ── 3. Summary Stats ─────────────────────────────────────────────────
     story.append(Paragraph("Summary", section_style))
 
-    def stat_cell(label, value, color=BLACK):
-        return [
-            Paragraph(label, small_style),
-            Paragraph(value, ParagraphStyle('sv', fontName='Helvetica-Bold', fontSize=14,
-                                            textColor=color, alignment=TA_CENTER)),
-        ]
-
     rem_color = SUCCESS if remaining >= 0 else DANGER
+    rem_label = "REMAINING" if remaining >= 0 else "OVER BUDGET"
+    spent_txt = _pdf_currency(total_spent)
+    budget_txt = _pdf_currency(budget)
+    rem_txt = _pdf_currency(abs(remaining))
     stats_data = [
         [Paragraph("TOTAL SPENT", small_style),
          Paragraph("MONTHLY BUDGET", small_style),
-         Paragraph("REMAINING", small_style),
+         Paragraph(rem_label, small_style),
          Paragraph("TRANSACTIONS", small_style)],
-        [Paragraph(format_paise_as_rupees(total_spent), ParagraphStyle('sv1', fontName='Helvetica-Bold', fontSize=14, textColor=INDIGO, alignment=TA_CENTER)),
-         Paragraph(format_paise_as_rupees(budget),      ParagraphStyle('sv2', fontName='Helvetica-Bold', fontSize=14, textColor=BLACK, alignment=TA_CENTER)),
-         Paragraph(format_paise_as_rupees(abs(remaining)), ParagraphStyle('sv3', fontName='Helvetica-Bold', fontSize=14, textColor=rem_color, alignment=TA_CENTER)),
+        [Paragraph(spent_txt, ParagraphStyle('sv1', fontName='Helvetica-Bold', fontSize=_summary_font_size(spent_txt), textColor=INDIGO, alignment=TA_CENTER)),
+         Paragraph(budget_txt, ParagraphStyle('sv2', fontName='Helvetica-Bold', fontSize=_summary_font_size(budget_txt), textColor=BLACK, alignment=TA_CENTER)),
+         Paragraph(rem_txt, ParagraphStyle('sv3', fontName='Helvetica-Bold', fontSize=_summary_font_size(rem_txt), textColor=rem_color, alignment=TA_CENTER)),
          Paragraph(str(len(month_expenses)), ParagraphStyle('sv4', fontName='Helvetica-Bold', fontSize=14, textColor=SLATE, alignment=TA_CENTER))],
     ]
     stats_table = Table(stats_data, colWidths=[col_w/4]*4)
@@ -423,13 +424,12 @@ def export_pdf():
             Paragraph("% of Total", head_style),
         ]
         cat_rows = [cat_head]
-        for i, (cat, amt) in enumerate(cat_sorted):
+        for cat, amt in cat_sorted:
             pct = (amt / total_spent * 100) if total_spent > 0 else 0
-            bg = ROW_ALT if i % 2 == 0 else WHITE
             cat_rows.append([
-                Paragraph(escape(cat),            cell_style),
-                Paragraph(format_paise_as_rupees(amt), cell_bold),
-                Paragraph(f"{pct:.1f}%",           cell_style),
+                Paragraph(escape(cat),        cell_style),
+                Paragraph(_pdf_currency(amt), cell_bold_right),
+                Paragraph(f"{pct:.1f}%",      cell_pct_right),
             ])
 
         cat_table = Table(cat_rows, colWidths=[col_w*0.5, col_w*0.25, col_w*0.25])
@@ -441,6 +441,7 @@ def export_pdf():
             ('TOPPADDING',   (0,0),(-1,-1), 7),
             ('BOTTOMPADDING',(0,0),(-1,-1), 7),
             ('LEFTPADDING',  (0,0),(-1,-1), 10),
+            ('RIGHTPADDING', (0,0),(-1,-1), 10),
             ('ALIGN',        (1,0),(-1,-1), 'RIGHT'),
             ('ALIGN',        (0,0),(0,-1), 'LEFT'),
         ])
@@ -452,8 +453,18 @@ def export_pdf():
         story.append(Spacer(1, 5*mm))
 
     # ── 5. Expense List ───────────────────────────────────────────────────
-    target = month_expenses if month_expenses else all_expenses[:50]
-    label_scope = month_label if month_expenses else "All Time (latest 50)"
+    if month_expenses:
+        target = month_expenses
+        label_scope = month_label
+    else:
+        target = (
+            Expense.query
+            .filter_by(user_id=user_id)
+            .order_by(Expense.date.desc(), Expense.id.desc())
+            .limit(50)
+            .all()
+        )
+        label_scope = "All Time (latest 50)"
     story.append(Paragraph(f"Expense List — {label_scope}", section_style))
 
     exp_head = [
@@ -471,7 +482,7 @@ def export_pdf():
             Paragraph(escape(e.category),               cell_style),
             Paragraph(desc,                             cell_style),
             Paragraph(escape(e.payment_method or '—'),  cell_style),
-            Paragraph(format_paise_as_rupees(e.amount_paise), cell_right),
+            Paragraph(_pdf_currency(e.amount_paise),    cell_right),
         ])
 
     # Total row
@@ -480,7 +491,7 @@ def export_pdf():
         Paragraph("", cell_style),
         Paragraph("", cell_style),
         Paragraph("TOTAL", cell_bold),
-        Paragraph(format_paise_as_rupees(sum(e.amount_paise for e in target)),
+        Paragraph(_pdf_currency(sum(e.amount_paise for e in target)),
                   ParagraphStyle('tot', fontName='Helvetica-Bold', fontSize=8,
                                  textColor=INDIGO, alignment=TA_RIGHT)),
     ])
@@ -514,4 +525,5 @@ def export_pdf():
     response = make_response(buffer.read())
     response.headers['Content-Type'] = 'application/pdf'
     response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response.headers['Cache-Control'] = 'no-store'
     return response

@@ -94,7 +94,7 @@ def paise_to_chart_float(paise: int) -> float:
 
 
 def format_paise_as_rupees(paise: int, decimals: int = 2) -> str:
-    """Format integer paise as an Indian Rupee display string (e.g. ₹1,234.56)."""
+    """Format integer paise with the ₹ prefix and Western 3-digit comma grouping (e.g. ₹1,000,000.00)."""
     dec = Decimal(int(paise)) / _PAISE_PER_RUPEE
     sign = '-' if dec < 0 else ''
     abs_dec = abs(dec)
