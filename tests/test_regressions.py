@@ -1459,3 +1459,90 @@ class TestCaseInsensitiveAuthAndRollbackHygiene:
             assert resp.status_code == 200
         assert len(rollback_calls) == 5
         assert db.session.query(User).count() == 1
+
+
+class TestBudgetFlashAndTemplateRegressions:
+    """Regression tests for budget flash-after-commit, exact-100% copy, and template hygiene."""
+
+    def test_set_budget_does_not_flash_success_when_commit_fails(self, auth_client, monkeypatch):
+        from sqlalchemy.exc import OperationalError
+        import blueprints.budget as budget_mod
+
+        def _fail_commit():
+            db.session.rollback()
+            return OperationalError('stmt', {}, Exception('boom'))
+
+        monkeypatch.setattr(budget_mod, 'commit_session', _fail_commit)
+        resp = auth_client.post(
+            '/set_budget',
+            data={'month': '08', 'year': '2026', 'budget': '5000'},
+            follow_redirects=True,
+        )
+        html = resp.data.decode('utf-8')
+        assert resp.status_code == 200
+        assert 'Unable to save budget right now.' in html
+        assert 'updated successfully!' not in html
+
+    def test_add_expense_exact_100_pct_budget_shows_zero_remaining(self, auth_client, user):
+        from datetime import datetime
+        from models import Budget, Expense
+
+        today = datetime.now().date()
+        ym = today.strftime('%Y-%m')
+        db.session.add(Budget(user_id=user.id, year_month=ym, amount_paise=200_000))
+        db.session.add(Expense(
+            user_id=user.id,
+            date=today,
+            category='Food',
+            amount_paise=200_000,
+            description='Exact budget hit',
+            payment_method='UPI',
+        ))
+        db.session.commit()
+
+        html = auth_client.get('/add').data.decode('utf-8')
+        assert 'remaining of ₹2,000' in html
+        assert 'over budget' not in html
+
+    def test_dashboard_warning_banner_avoids_hardcoded_light_bg(self, auth_client, user):
+        from datetime import datetime
+        from models import Budget, Expense
+
+        today = datetime.now().date()
+        ym = today.strftime('%Y-%m')
+        db.session.add(Budget(user_id=user.id, year_month=ym, amount_paise=200_000))
+        db.session.add(Expense(
+            user_id=user.id,
+            date=today,
+            category='Food',
+            amount_paise=185_000,  # 92.5% -> warning banner
+            description='Near budget',
+            payment_method='UPI',
+        ))
+        db.session.commit()
+
+        html = auth_client.get('/dashboard').data.decode('utf-8')
+        assert 'ef-budget-warn' in html
+        assert '#FFFBEB' not in html
+
+    def test_analytics_trend_banner_has_no_space_before_period(self, auth_client, user):
+        import re
+        from datetime import date as py_date
+        from models import Expense
+
+        db.session.add(Expense(user_id=user.id, date=py_date(2026, 7, 5), category='Food', amount_paise=400_000, payment_method='UPI'))
+        db.session.add(Expense(user_id=user.id, date=py_date(2026, 8, 5), category='Food', amount_paise=185_000, payment_method='UPI'))
+        db.session.commit()
+
+        html = auth_client.get('/analytics?month=2026-08').data.decode('utf-8')
+        match = re.search(r'<p class="fw-bold mb-1"[^>]*>(.*?)</p>', html, re.S)
+        assert match
+        text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', match.group(1))).strip()
+        assert text.endswith('than last month.')
+        assert ' .' not in text
+
+    def test_landing_page_has_no_dead_hash_links_or_income_claim(self, client):
+        html = client.get('/').data.decode('utf-8')
+        assert 'href="#"' not in html
+        assert 'income and expenses' not in html.lower()
+        assert 'MIT License' in html

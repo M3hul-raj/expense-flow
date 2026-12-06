@@ -70,6 +70,29 @@
         justify-content: center;
         margin: 0 auto 1.25rem;
     }
+    .ef-budget-warn {
+        background: var(--warning-bg);
+        border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .ef-budget-warn-icon {
+        background: rgba(245, 158, 11, 0.15);
+        color: #D97706;
+    }
+    .ef-budget-warn-text {
+        color: #92400E;
+    }
+    .ef-budget-warn-dismiss {
+        background: rgba(245, 158, 11, 0.12);
+        color: #D97706;
+        border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+    [data-theme="dark"] .ef-budget-warn-text {
+        color: #FDE68A;
+    }
+    [data-theme="dark"] .ef-budget-warn-icon,
+    [data-theme="dark"] .ef-budget-warn-dismiss {
+        color: #FBBF24;
+    }
 </style>
 {% endblock %}
 
@@ -94,7 +117,7 @@
         </div>
         <div class="d-none d-md-flex gap-2">
             <a href="{{ url_for('imports.index') }}" class="btn btn-outline-primary rounded-pill">
-                <i class="fas fa-file-import me-2"></i>Import CSV
+                <i class="fas fa-file-import me-2"></i>Import Statement
             </a>
             <a href="{{ url_for('expenses.add_expense') }}" class="btn btn-primary rounded-pill">
                 <i class="fas fa-plus me-2"></i>Add Expense
@@ -105,11 +128,11 @@
     <!-- ─── Budget Alert Banner ──────────────────────────────────── -->
     {% if budget_alert_level != 'none' %}
     <div id="budgetAlertBanner"
-         class="mb-4 rounded-3 px-4 py-3 d-flex align-items-center justify-content-between gap-3"
-         style="{% if budget_alert_level == 'danger' %}background:var(--danger-bg);border:1px solid rgba(239,68,68,0.35);{% else %}background:#FFFBEB;border:1px solid rgba(245,158,11,0.4);{% endif %}">
+         class="mb-4 rounded-3 px-4 py-3 d-flex align-items-center justify-content-between gap-3{% if budget_alert_level != 'danger' %} ef-budget-warn{% endif %}"
+         {% if budget_alert_level == 'danger' %}style="background:var(--danger-bg);border:1px solid rgba(239,68,68,0.35);"{% endif %}>
         <div class="d-flex align-items-center gap-3">
-            <div class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
-                 style="width:40px;height:40px;font-size:1.1rem;{% if budget_alert_level == 'danger' %}background:rgba(239,68,68,0.15);color:var(--danger);{% else %}background:rgba(245,158,11,0.15);color:#D97706;{% endif %}">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0{% if budget_alert_level != 'danger' %} ef-budget-warn-icon{% endif %}"
+                 style="width:40px;height:40px;font-size:1.1rem;{% if budget_alert_level == 'danger' %}background:rgba(239,68,68,0.15);color:var(--danger);{% endif %}">
                 <i class="fas fa-{% if budget_alert_level == 'danger' %}exclamation-circle{% else %}exclamation-triangle{% endif %}"></i>
             </div>
             <div>
@@ -122,19 +145,19 @@
                     Consider reviewing your spending or increasing your budget for this month.
                 </p>
                 {% else %}
-                <p class="fw-bold mb-0" style="color:#92400E;">
+                <p class="fw-bold mb-0 ef-budget-warn-text">
                     Approaching Budget Limit &mdash; {{ "%.0f"|format(budget_progress) }}% used
                     ({{ current_month_spent | currency(0) }} of {{ budget | currency(0) }}).
                 </p>
-                <p class="small mb-0" style="color:#92400E;opacity:0.8;">
+                <p class="small mb-0 ef-budget-warn-text" style="opacity:0.85;">
                     Only <strong>{{ (budget - current_month_spent) | currency(0) }}</strong> remaining this month.
                 </p>
                 {% endif %}
             </div>
         </div>
         <button id="dismissBudgetAlert"
-                class="btn btn-sm rounded-circle flex-shrink-0"
-                style="width:32px;height:32px;padding:0;{% if budget_alert_level == 'danger' %}background:rgba(239,68,68,0.12);color:var(--danger);border:1px solid rgba(239,68,68,0.2);{% else %}background:rgba(245,158,11,0.12);color:#D97706;border:1px solid rgba(245,158,11,0.25);{% endif %}"
+                class="btn btn-sm rounded-circle flex-shrink-0{% if budget_alert_level != 'danger' %} ef-budget-warn-dismiss{% endif %}"
+                style="width:32px;height:32px;padding:0;{% if budget_alert_level == 'danger' %}background:rgba(239,68,68,0.12);color:var(--danger);border:1px solid rgba(239,68,68,0.2);{% endif %}"
                 title="Dismiss for this session" aria-label="Dismiss">
             <i class="fas fa-times" style="font-size:0.75rem;"></i>
         </button>

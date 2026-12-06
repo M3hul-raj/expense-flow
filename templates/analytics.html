@@ -133,9 +133,9 @@
             <div>
                 <p class="fw-bold mb-1" style="color:var(--text-primary);">
                     You spent <strong>{{ total_this_month | currency(0) }}</strong> in {{ selected_month_label }}
-                    {% if mom_direction == 'up' %} — <span class="text-danger">{{ "%.1f"|format(mom_change_pct) }}% more</span> than last month
-                    {% elif mom_direction == 'down' %} — <span class="text-success">{{ "%.1f"|format(mom_change_pct|abs) }}% less</span> than last month
-                    {% else %} — same as last month{% endif %}.
+                    {% if mom_direction == 'up' %} — <span class="text-danger">{{ "%.1f"|format(mom_change_pct) }}% more</span> than last month.
+                    {% elif mom_direction == 'down' %} — <span class="text-success">{{ "%.1f"|format(mom_change_pct|abs) }}% less</span> than last month.
+                    {% else %} — same as last month.{% endif %}
                 </p>
                 {% if biggest_increase_cat and biggest_increase_amt > 0 %}
                 <p class="text-secondary small mb-0">
